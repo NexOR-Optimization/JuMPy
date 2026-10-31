@@ -9,3 +9,5 @@ docs/build/
 docs/source/generated/
 julia/test/Manifest.toml
 julia/backends/*/Manifest.toml
+
+benchmarks/paper/Manifest.toml

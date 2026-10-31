@@ -118,6 +118,9 @@ class JuliaCallOps:
     def constrained_variables(self, shape, set_):
         return self._jump.add_constrained_variables(self._model, set_, *shape)
 
+    def add_variable_constraints(self, variables, set_):
+        self._jump.add_variable_constraints(self._model, variables, set_)
+
     def add_constraint(self, func, set_):
         if not self._jl.isa(set_, self._jl.MOI.AbstractSet):
             raise TypeError("Expected a native MOI set from jumpy.juliacall")

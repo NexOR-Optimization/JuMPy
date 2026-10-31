@@ -19,6 +19,8 @@ include("duals.jl")
 include("nexor.jl")
 include("arrays.jl")
 
+include("paper_benchmarks.jl")
+
 variable(m, block, i) = apply(m, "getindex", block, constant(m, i))
 value(m, func) = JuMPyHiGHS.jumpy_value(m, func)
 constant(m, v) = JuMPyHiGHS.jumpy_constant(m, Cdouble(v))

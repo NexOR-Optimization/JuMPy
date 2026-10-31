@@ -53,6 +53,20 @@ end
 
 concatenate(args::Vector{Any}) = vcat(args...)
 nonlinear(head::Symbol, args::Vector{Any}) = JuMP.NonlinearExpr(head, args)
+
+function add_variable_constraints(model, variables, set)
+    for variable in variables
+        JuMP.check_belongs_to_model(variable, model)
+    end
+    MOI.add_constraints(
+        JuMP.backend(model),
+        JuMP.index.(variables),
+        fill(set, length(variables)),
+    )
+    model.is_model_dirty = true
+    return
+end
+
 lazy_sum(template::GenOpt.ExprTemplate) = GenOpt.LazySum(template)
 # Keep references to the native functions: a trimmed image need not retain
 # Base bindings looked up only by a runtime Symbol.
