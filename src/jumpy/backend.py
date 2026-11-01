@@ -146,6 +146,10 @@ def _init_lib(path):
         lib.jumpy_dual.restype = ctypes.c_double
         lib.jumpy_objective_value.argtypes = [ctypes.c_void_p]
         lib.jumpy_objective_value.restype = ctypes.c_double
+        lib.jumpy_num_variables.argtypes = [ctypes.c_void_p]
+        lib.jumpy_num_variables.restype = ctypes.c_longlong
+        lib.jumpy_write_mof.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+        lib.jumpy_write_mof.restype = ctypes.c_int
         for name in ("jumpy_has_values", "jumpy_has_duals", "jumpy_termination_status"):
             query = getattr(lib, name)
             query.argtypes = [ctypes.c_void_p]
@@ -403,6 +407,13 @@ class JuliacOps:
         entrypoint.restype = ctypes.c_int
         if entrypoint(self._m, path) != 0:
             raise RuntimeError(f"Failed to {action} {os.fsdecode(path)!r}")
+
+    def num_variables(self):
+        count = self._lib.jumpy_num_variables(self._m)
+        if count < 0:
+            raise RuntimeError("Failed to query variable count")
+        return count
+
 
     def termination_status(self):
         status = self._lib.jumpy_termination_status(self._m)
