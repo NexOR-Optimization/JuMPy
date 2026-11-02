@@ -21,6 +21,7 @@ include("arrays.jl")
 
 include("paper_benchmarks.jl")
 include("direct_highs.jl")
+include("moi_highs.jl")
 include("matrix_highs.jl")
 include("native_genopt.jl")
 include("generator_expansion.jl")
