@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
+import jumpy.nexor as jp
 from jumpy import backend
 from jumpy.nexor import Model, minimize, sin
 
@@ -52,7 +53,7 @@ def remote(monkeypatch):
                     "objective_value": 6.0,
                     "raw_status": "test solution",
                 },
-                "primal": [1.0, 2.0, 3.0],
+                "primal": self.server.primal,
             }})
 
         def reply(self, status, payload):
@@ -64,6 +65,7 @@ def remote(monkeypatch):
             self.wfile.write(body)
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.primal = [1.0, 2.0, 3.0]
     monkeypatch.setenv("NEXOR_SERVER_URL", f"http://127.0.0.1:{server.server_port}")
     monkeypatch.setenv("NEXOR_API_KEY", "test-key")
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -113,5 +115,39 @@ def test_compiled_nexor_solve(remote):
         m.optimize()
         assert remote.submission["problem"]["has_scalar_nonlinear"]
         assert [m.value(v) for v in x] == [1.0, 2.0, 3.0]
+    finally:
+        m.close()
+
+
+def test_compiled_nexor_routing_sets(remote):
+    VRP = jp.MathOptVRP
+    n, k = 3, 2
+    weights = [1.0, 2.0, 1.0]
+    remote.primal = [float(i) for i in range(n * k + 2 * k)]
+    m = Model()
+    try:
+        m.set_attribute("solver", "Hexaly")
+        nodes = m.variables((n, k), VRP.Partition(n, k))
+        empty = m.variables(k)
+        load = m.variables(k)
+        for j in range(k):
+            route = nodes[:, j]
+            m.constraint(route, VRP.Capacity(weights, 3.0))
+            m.constraint(route, VRP.RouteCompatibility([True, True, j == 0]))
+            m.constraint(route, VRP.RouteOrder([True, False, False], [False, True, False]))
+            m.constraint(route, VRP.RouteExtremities([False, False, True]))
+            m.constraint(jp.vcat(empty[j], route), VRP.IsEmpty(n))
+            m.constraint(jp.vcat(load[j], route), VRP.SumGetIndex(weights))
+        m.objective = minimize(sum(load) + sum(empty))
+        m.optimize()
+        problem = remote.submission["problem"]
+        assert len(problem["variables"]) == n * k + 2 * k
+        types = [c["set"]["type"] for c in problem["constraints"]]
+        assert types.count("MathOptVRPPartition") == 1
+        for name in ("Capacity", "RouteCompatibility", "RouteOrder",
+                     "RouteExtremities", "IsEmpty", "SumGetIndex"):
+            assert types.count("MathOptVRP" + name) == k
+        assert [m.value(nodes[i, 1]) for i in range(n)] == [3.0, 4.0, 5.0]
+        assert [m.value(v) for v in load] == [8.0, 9.0]
     finally:
         m.close()

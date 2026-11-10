@@ -8,6 +8,7 @@ JuMPy = "5f5979d3-f37b-4267-8fb7-cdcec306c5bd"
 JuMPyHiGHS = "502c632e-507f-494b-8876-b49ee56148ca"
 JuMPyNexOR = "a105f48b-5cf7-42ec-93fd-194deca22b2e"
 MathOptInterface = "b8f27783-ece8-5eb3-8dc8-9495eed66fee"
+MathOptVRP = "ee161a15-0030-435c-8c62-bd8c501c3551"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [sources]
@@ -17,5 +18,6 @@ JuMP = {url = "https://github.com/jump-dev/JuMP.jl.git", rev = "bl/juliac"}
 JuMPy = {path = ".."}
 JuMPyHiGHS = {path = "../backends/highs"}
 JuMPyNexOR = {path = "../backends/nexor"}
+MathOptVRP = {url = "https://github.com/NexOR-Optimization/MathOptVRP.jl", rev = "main"}
 
 NexOR = {url = "https://github.com/NexOR-Optimization/NexOR.jl", rev = "main"}

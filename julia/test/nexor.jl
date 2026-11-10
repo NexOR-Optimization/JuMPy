@@ -5,6 +5,7 @@ module NexORTests
 using Test
 import JSON
 import MathOptInterface as MOI
+import MathOptVRP
 import NexOR
 import JuMPyNexOR
 const Backend = JuMPyNexOR
@@ -300,6 +301,70 @@ end
                 MOI.GreaterThan{Float64},
             }(),
         ) == 4
+    finally
+        @test Backend.jumpy_free_model(m) == 0
+    end
+end
+
+@testset "NexOR routing sets of MathOptVRP" begin
+    m = Backend.jumpy_new_model()
+    try
+        n, k = 3, 2
+        id = Backend._store_set(MathOptVRP.Partition(n, k))
+        dims = Clonglong[n, k]
+        nodes = GC.@preserve dims Backend.jumpy_constrained_variables(
+            m,
+            pointer(dims),
+            Clonglong(2),
+            id,
+        )
+        Backend.jumpy_free_set(id)
+        @test nodes != C_NULL
+        empty = Backend.jumpy_variables(m, Clonglong(k))
+        load = Backend.jumpy_variables(m, Clonglong(k))
+        weights = [1.0, 2.0, 1.0]
+        for j = 1:k
+            first, last = Clonglong[1, j], Clonglong[n, typemin(Clonglong)]
+            route = GC.@preserve first last Backend.jumpy_getindex(
+                m,
+                nodes,
+                pointer(first),
+                pointer(last),
+                Clonglong(2),
+            )
+            sets = (
+                MathOptVRP.Capacity(weights, 3.0),
+                MathOptVRP.RouteCompatibility([true, true, j == 1]),
+                MathOptVRP.RouteOrder([true, false, false], [false, true, false]),
+                MathOptVRP.RouteExtremities([false, false, true]),
+            )
+            for set in sets
+                @test add_constraint(m, route, set) != C_NULL
+            end
+            for (block, set) in
+                ((empty, MathOptVRP.IsEmpty(n)), (load, MathOptVRP.SumGetIndex(weights)))
+                argv = Ptr{Cvoid}[variable(m, block, j), route]
+                func = GC.@preserve argv Backend.jumpy_vcat(m, pointer(argv), Clonglong(2))
+                @test add_constraint(m, func, set) != C_NULL
+            end
+        end
+        problem = NexOR._problem(optimizer(m))
+        restored = MOI.FileFormats.MOF.Model()
+        read!(IOBuffer(JSON.json(problem)), restored)
+        @test MOI.get(restored, MOI.NumberOfVariables()) == n * k + 2k
+        # `vcat` builds affine functions.
+        F = MOI.VectorAffineFunction{Float64}
+        for (G, S, count) in (
+            (MOI.VectorOfVariables, MathOptVRP.Partition, 1),
+            (MOI.VectorOfVariables, MathOptVRP.Capacity{Float64}, k),
+            (MOI.VectorOfVariables, MathOptVRP.RouteCompatibility, k),
+            (MOI.VectorOfVariables, MathOptVRP.RouteOrder, k),
+            (MOI.VectorOfVariables, MathOptVRP.RouteExtremities, k),
+            (F, MathOptVRP.IsEmpty, k),
+            (F, MathOptVRP.SumGetIndex{Float64}, k),
+        )
+            @test MOI.get(restored, MOI.NumberOfConstraints{G,S}()) == count
+        end
     finally
         @test Backend.jumpy_free_model(m) == 0
     end

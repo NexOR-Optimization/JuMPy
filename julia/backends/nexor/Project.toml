@@ -5,14 +5,17 @@ version = "0.1.0"
 [deps]
 JuMPy = "5f5979d3-f37b-4267-8fb7-cdcec306c5bd"
 MathOptInterface = "b8f27783-ece8-5eb3-8dc8-9495eed66fee"
+MathOptVRP = "ee161a15-0030-435c-8c62-bd8c501c3551"
 NexOR = "8018e1f0-eec4-4af0-933d-cc21e2f6b695"
 
 [sources]
 JuMPy = {path = "../.."}
 MathOptInterface = {url = "https://github.com/jump-dev/MathOptInterface.jl", rev = "bl/juliac"}
+MathOptVRP = {url = "https://github.com/NexOR-Optimization/MathOptVRP.jl", rev = "main"}
 NexOR = {url = "https://github.com/NexOR-Optimization/NexOR.jl", rev = "main"}
 
 [compat]
 MathOptInterface = "1"
+MathOptVRP = "0.1"
 NexOR = "0.1"
 julia = "1.13"

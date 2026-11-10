@@ -40,3 +40,47 @@ JuMPy.Client.workload(
     ),
     optimize,
 )
+
+# A routing model on the sets of MathOptVRP: three customers on two trucks.
+let m = J.jumpy_new_model(), n = 3, k = 2
+    C = JuMPy.Client
+    C.set_attribute(J, m, "solver", "Hexaly")
+    set = C.new_set(J, "MathOptVRP.Partition", n, k)
+    nodes = C.constrained_variables(J, m, (n, k), set)
+    J.jumpy_free_set(set)
+    empty = J.jumpy_variables(m, Clonglong(k))
+    load = J.jumpy_variables(m, Clonglong(k))
+    objective = C.constant(J, m, 0)
+    for j = 1:k
+        route = C.index(J, m, nodes, 1:n, j)
+        C.add_constraint(J, m, route, "MathOptVRP.Capacity", [1.0, 2.0, 1.0], 3.0)
+        C.add_constraint(J, m, route, "MathOptVRP.RouteCompatibility", [true, true, j == 1])
+        C.add_constraint(
+            J,
+            m,
+            route,
+            "MathOptVRP.RouteOrder",
+            [true, false, false],
+            [false, true, false],
+        )
+        C.add_constraint(J, m, route, "MathOptVRP.RouteExtremities", [false, false, true])
+        empty_j = C.variable(J, m, empty, j)
+        C.add_constraint(J, m, C.concatenate(J, m, empty_j, route), "MathOptVRP.IsEmpty", n)
+        load_j = C.variable(J, m, load, j)
+        C.add_constraint(
+            J,
+            m,
+            C.concatenate(J, m, load_j, route),
+            "MathOptVRP.SumGetIndex",
+            [1.0, 2.0, 1.0],
+        )
+        objective = C.apply(J, m, "+", objective, load_j)
+        objective = C.apply(J, m, "+", objective, empty_j)
+    end
+    C.set_objective(J, m, 0, objective)
+    @assert optimize(m) == 1
+    for j = 1:k, i = 1:n
+        J.jumpy_value(m, C.index(J, m, nodes, i, j))
+    end
+    J.jumpy_free_model(m)
+end
