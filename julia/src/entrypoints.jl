@@ -128,7 +128,7 @@ function _unbox_constraint(handle::ModelHandle, node::Ptr{Cvoid})
     any(ref -> pointer_from_objref(ref) == node, handle.nodes) ||
         error("Constraint does not belong to this model")
     value = (unsafe_pointer_to_objref(node)::Base.RefValue{Any})[]
-    value isa MOI.ConstraintIndex || error(
+    value isa MOI.ConstraintIndex{<:MOI.AbstractScalarFunction} || error(
         "Expected a scalar constraint; generated constraint groups have no scalar dual",
     )
     return value

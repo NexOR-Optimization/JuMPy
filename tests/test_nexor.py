@@ -108,7 +108,12 @@ def test_compiled_nexor_solve(remote):
         assert submission["options"]["solver_options"]["highs-mof"]["silent"]
         assert submission["options"]["solver_options"]["highs-mof"]["presolve"] == "off"
         assert len(submission["problem"]["variables"]) == 3
-        assert len(submission["problem"]["constraints"]) == 6
+        constraints = submission["problem"]["constraints"]
+        # Three variable bounds and the group, sent as one generator.
+        assert len(constraints) == 4
+        assert [c["function"]["type"] for c in constraints].count(
+            "GenOptFunctionGenerator"
+        ) == 1
         # Editing the direct model must invalidate its solution and submit again.
         m.constraint(sin(x[0]) <= 1)
         assert not m.has_values()
