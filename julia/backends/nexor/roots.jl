@@ -291,12 +291,10 @@ for T in (
     MOI.ScalarQuadraticFunction{Float64},
     MOI.ScalarNonlinearFunction,
 )
-    for f in (
-        MOI.FileFormats.MOF._convert_nonlinear_argument_to_mof,
+    Base.Experimental.entrypoint(
         MOI.FileFormats.MOF._convert_nonlinear_to_mof,
+        (T, Vector{Any}, Dict{MOI.VariableIndex,String}),
     )
-        Base.Experimental.entrypoint(f, (T, Vector{Any}, Dict{MOI.VariableIndex,String}))
-    end
 end
 for T in (
     String,
