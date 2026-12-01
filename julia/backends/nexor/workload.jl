@@ -6,6 +6,18 @@ import NexOR
 
 const J = JuMPyNexOR
 
+function attributes()
+    return Dict(
+        "termination_status" => "OPTIMAL",
+        "primal_status" => "FEASIBLE_POINT",
+        "dual_status" => "FEASIBLE_POINT",
+        "result_count" => 1,
+        "objective_value" => 1.0,
+        "dual_objective_value" => 1.0,
+        "raw_status" => "workload",
+    )
+end
+
 function optimize(m)
     model = J._get(m).model
     client = J.JuMP.backend(model)
@@ -14,20 +26,26 @@ function optimize(m)
         path == "/problems" && return Dict("problem_id" => "w", "status" => "queued")
         startswith(path, "/problems/w/wait") &&
             return Dict("problem_id" => "w", "status" => "finished")
-        attributes = Dict(
-            "termination_status" => "OPTIMAL",
-            "primal_status" => "FEASIBLE_POINT",
-            "dual_status" => "NO_SOLUTION",
-            "result_count" => 1,
-            "objective_value" => 1.0,
-            "raw_status" => "workload",
-        )
-        return Dict("solution" => Dict("attributes" => attributes, "primal" => primal))
+        return Dict("solution" => Dict("attributes" => attributes(), "primal" => primal))
     end
     NexOR._optimize!(client, request)
     # The mock transport bypasses the JuMP optimize wrapper.
     model.is_model_dirty = false
     return J.jumpy_termination_status(m)
+end
+
+function load_solution(m)
+    return mktempdir() do dir
+        problem = joinpath(dir, "problem.mof.json")
+        solution = joinpath(dir, "solution.json")
+        status = GC.@preserve problem J.jumpy_write_mof(m, Cstring(pointer(problem)))
+        @assert status == 0
+        n = J.JuMP.num_variables(J._get(m).model)
+        write(solution, NexOR.JSON.json((; attributes = attributes(), primal = ones(n))))
+        status = GC.@preserve solution J.jumpy_load_solution(m, Cstring(pointer(solution)))
+        @assert status == 0
+        return J.jumpy_termination_status(m)
+    end
 end
 
 JuMPy.Client.workload(
@@ -38,5 +56,8 @@ JuMPy.Client.workload(
         "random_seed" => 1,
         "mip_rel_gap" => 1e-4,
     ),
-    optimize,
+    optimize = m -> begin
+        @assert optimize(m) == 1
+        return load_solution(m)
+    end,
 )

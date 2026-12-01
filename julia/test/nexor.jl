@@ -3,6 +3,7 @@ import JuMPyNexOR
 module NexORTests
 
 using Test
+import HiGHS
 import JSON
 import MathOptInterface as MOI
 import NexOR
@@ -300,6 +301,44 @@ end
                 MOI.GreaterThan{Float64},
             }(),
         ) == 4
+    finally
+        @test Backend.jumpy_free_model(m) == 0
+    end
+end
+
+@testset "local solve from an exported NexOR model" begin
+    m = Backend.jumpy_new_model()
+    try
+        block = Backend.jumpy_variables(m, Clonglong(2))
+        x, y = (variable(m, block, i) for i = 1:2)
+        @test add_constraint(m, x, MOI.EqualTo(2.0)) != C_NULL
+        @test add_constraint(m, y, MOI.EqualTo(3.0)) != C_NULL
+        objective = apply(m, "+", x, y)
+        @test Backend.jumpy_set_objective_sense(m, Cint(0)) == 0
+        @test Backend.jumpy_set_objective_function(m, objective) == 0
+        mktempdir() do dir
+            problem = joinpath(dir, "problem.mof.json")
+            solution = joinpath(dir, "solution.json")
+            @test GC.@preserve problem Backend.jumpy_write_mof(
+                m,
+                Cstring(pointer(problem)),
+            ) == 0
+            mof = MOI.FileFormats.MOF.Model()
+            MOI.read_from_file(mof, problem)
+            solver = HiGHS.Optimizer()
+            MOI.set(solver, MOI.Silent(), true)
+            indices = MOI.copy_to(solver, mof)
+            MOI.optimize!(solver)
+            NexOR.write_solution(solution, solver, mof, indices)
+            @test GC.@preserve solution Backend.jumpy_load_solution(
+                m,
+                Cstring(pointer(solution)),
+            ) == 0
+            @test Backend.jumpy_termination_status(m) == Int(MOI.OPTIMAL)
+            @test Backend.jumpy_objective_value(m) ≈ 5.0
+            @test Backend.jumpy_value(m, x) ≈ 2.0
+            @test Backend.jumpy_value(m, y) ≈ 3.0
+        end
     finally
         @test Backend.jumpy_free_model(m) == 0
     end

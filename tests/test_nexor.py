@@ -1,4 +1,4 @@
-"""Compiled NexOR client against a local implementation of the wire protocol.
+"""Offline and mock-server tests for the compiled NexOR client.
 
 Run with JUMPY_BACKEND=nexor after building libjumpy_nexor. No API key or
 production server is needed.
@@ -18,6 +18,50 @@ pytestmark = pytest.mark.skipif(
     os.environ.get("JUMPY_BACKEND") != "nexor" or backend.find_lib("nexor") is None,
     reason="requires JUMPY_BACKEND=nexor and libjumpy_nexor",
 )
+
+
+def test_compiled_nexor_local_solution(tmp_path, monkeypatch):
+    monkeypatch.delenv("NEXOR_API_KEY", raising=False)
+    m = Model()
+    try:
+        x = m.variables(2)
+        m.constraint(x[0] >= 2)
+        m.constraint(x[1] >= 3)
+        m.objective = minimize(x[0] + x[1])
+        problem_file = tmp_path / "problem.mof.json"
+        m.write_mof(problem_file)
+        problem = json.loads(problem_file.read_text())
+        assert len(problem["variables"]) == 2
+        assert len(problem["constraints"]) == 2
+        solution_file = tmp_path / "solution.json"
+        solution = {
+            "attributes": {
+                "termination_status": "OPTIMAL",
+                "primal_status": "FEASIBLE_POINT",
+                "dual_status": "FEASIBLE_POINT",
+                "result_count": 1,
+                "objective_value": 5.0,
+                "dual_objective_value": 5.0,
+            },
+            "primal": [2, 3.0],
+        }
+        solution_file.write_text(json.dumps(solution))
+        m.load_solution(solution_file)
+        assert m.termination_status() == 1
+        assert m.has_values()
+        assert m.objective_value() == pytest.approx(5)
+        assert [m.value(x[0]), m.value(x[1])] == pytest.approx([2, 3])
+
+        solution["primal"].pop()
+        solution_file.write_text(json.dumps(solution))
+        with pytest.raises(RuntimeError, match="Failed to load solution"):
+            m.load_solution(solution_file)
+        assert m.value(x[1]) == pytest.approx(3)
+
+        m.constraint(x[0] <= 4)
+        assert not m.has_values()
+    finally:
+        m.close()
 
 
 @pytest.fixture
