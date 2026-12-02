@@ -2,10 +2,8 @@ using Test
 import JSON
 import JuMP
 import JuMPyHiGHS
+import JuMPyNexOR
 import MathOptInterface as MOI
-if !isdefined(@__MODULE__, :JuMPyNexOR)
-    include("../src/JuMPyNexOR.jl")
-end
 
 @testset "local MOF export and variable counts" begin
     for J in (JuMPyHiGHS, JuMPyNexOR)
@@ -102,7 +100,7 @@ end
             expression = _mof_apply(J, m, "+", expression, term)
         end
         expression = _mof_apply(J, m, "-", expression, constant(1))
-        set = J.jumpy_equal_to(0.0)
+        set = J._store_set(MOI.EqualTo(0.0))
         try
             @test J.jumpy_add_constraint(m, expression, set) != C_NULL
         finally

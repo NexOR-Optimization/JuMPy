@@ -16,12 +16,10 @@ JuMPy.@entrypoints(
     ),
 )
 
-Base.@ccallable function jumpy_write_mof(model::Ptr{Cvoid}, filename::Cstring)::Cint
-    @_catch Cint(-1) begin
-        client = JuMP.backend(_get(model).model)
-        MOI.write_to_file(client.model.inner_model, unsafe_string(filename))
-        Cint(0)
-    end
+function JuMPy.JuMPyModel.write_mof(model::NativeModel, filename::String)
+    client = JuMP.backend(model)
+    MOI.write_to_file(client.model.inner_model, filename)
+    return
 end
 
 Base.@ccallable function jumpy_load_solution(model::Ptr{Cvoid}, filename::Cstring)::Cint

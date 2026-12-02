@@ -4,8 +4,8 @@ module MatrixHiGHSBenchmark
 import HiGHS
 import JSON
 import MathOptInterface as MOI
-using LinearAlgebra: Transpose, transpose
-using SparseArrays: SparseMatrixCSC
+import LinearAlgebra
+import SparseArrays
 include("direct_highs.jl")
 const Direct = DirectHiGHSBenchmark
 const H = HiGHS.HighsInt
@@ -14,7 +14,7 @@ const S = MOI.EqualTo{Float64}
 const CI = MOI.ConstraintIndex{F,S}
 
 MOI.Utilities.@mix_of_scalar_sets(EqualityRows, MOI.EqualTo{T})
-const CSR = Transpose{Float64,SparseMatrixCSC{Float64,H}}
+const CSR = LinearAlgebra.Transpose{Float64,SparseArrays.SparseMatrixCSC{Float64,H}}
 const Rows = MOI.Utilities.MatrixOfConstraints{
     Float64,
     CSR,
@@ -24,7 +24,7 @@ const Rows = MOI.Utilities.MatrixOfConstraints{
 
 function matrix_rows(data)
     # CSC(A') is CSR(A). Its coefficients alias the direct builder's values.
-    at = SparseMatrixCSC{Float64,H}(
+    at = SparseArrays.SparseMatrixCSC{Float64,H}(
         data.nv,
         data.nr,
         data.starts .+ H(1),
@@ -34,7 +34,7 @@ function matrix_rows(data)
     sets = EqualityRows{Float64}()
     fill!(resize!(sets.set_ids, data.nr), 1)
     model = MOI.Utilities.MatrixOfConstraints{Float64}(
-        transpose(at),
+        LinearAlgebra.transpose(at),
         MOI.Utilities.Hyperrectangle(data.rhs, data.rhs),
         sets,
     )
@@ -43,9 +43,9 @@ function matrix_rows(data)
 end
 
 function empty_rows(nv)
-    at = SparseMatrixCSC{Float64,H}(nv, 0, H[1], H[], Float64[])
+    at = SparseArrays.SparseMatrixCSC{Float64,H}(nv, 0, H[1], H[], Float64[])
     return MOI.Utilities.MatrixOfConstraints{Float64}(
-        transpose(at),
+        LinearAlgebra.transpose(at),
         MOI.Utilities.Hyperrectangle{Float64}(),
         EqualityRows{Float64}(),
     )
@@ -98,8 +98,14 @@ function MOI.add_constraints(model::Rows, functions::Vector{F}, sets::Vector{S})
         indices[i] = CI(row)
     end
     # Only the shape changes; the three backing vectors stay owned by the model.
-    model.coefficients = transpose(
-        SparseMatrixCSC{Float64,H}(at.m, old_rows + count, at.colptr, at.rowval, at.nzval),
+    model.coefficients = LinearAlgebra.transpose(
+        SparseArrays.SparseMatrixCSC{Float64,H}(
+            at.m,
+            old_rows + count,
+            at.colptr,
+            at.rowval,
+            at.nzval,
+        ),
     )
     return indices
 end

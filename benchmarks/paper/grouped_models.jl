@@ -5,9 +5,10 @@ module GroupedPaperModels
 
 import GenOpt
 import JuMP
+import JuMPy
 import MathOptInterface as MOI
-include("../../julia/src/JuMPyDirect.jl")
-include("../../julia/src/JuMPyModel.jl")
+const JuMPyDirect = JuMPy.JuMPyDirect
+const JuMPyModel = JuMPy.JuMPyModel
 
 function variables(model, count; lower = nothing, upper = nothing, binary = false)
     result = JuMPyDirect.add_variables(model, count)

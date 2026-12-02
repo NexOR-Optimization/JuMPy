@@ -414,6 +414,8 @@ class JuliacOps:
             raise RuntimeError("Failed to query variable count")
         return count
 
+    def write_mof(self, filename):
+        self._model_file("jumpy_write_mof", filename, "export model to")
 
     def termination_status(self):
         status = self._lib.jumpy_termination_status(self._m)

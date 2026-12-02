@@ -3,7 +3,7 @@ module MOIHiGHSBenchmarkTests
 using Test
 import HiGHS
 import MathOptInterface as MOI
-using DataFrames: DataFrame, nrow
+import DataFrames
 include("../../benchmarks/paper/moi_highs.jl")
 include("../../benchmarks/paper/direct_highs.jl")
 const Benchmark = MOIHiGHSBenchmark
@@ -108,10 +108,10 @@ end
     @test all(value isa Bool for value in values(methods))
     io = IOBuffer()
     result = Benchmark.main([3, 5]; repeats = 2, batch_size = 7, io)
-    @test result.samples isa DataFrame
-    @test result.summary isa DataFrame
-    @test nrow(result.samples) == 8
-    @test nrow(result.summary) == 4
+    @test result.samples isa DataFrames.DataFrame
+    @test result.summary isa DataFrames.DataFrame
+    @test DataFrames.nrow(result.samples) == 8
+    @test DataFrames.nrow(result.summary) == 4
     @test all(result.summary.runs .== 2)
     @test all(
         result.samples.variables .== (result.samples.size .+ 1) .^ 2 .+ result.samples.size,
@@ -132,7 +132,7 @@ end
 end
 
 @testset "DataFrames combines repeated samples without mixing configurations" begin
-    samples = DataFrame(
+    samples = DataFrames.DataFrame(
         size = [3, 3, 3, 5, 3],
         bulk = [true, true, false, true, true],
         batch_size = [7, 7, 7, 7, 1],
@@ -144,7 +144,7 @@ end
     original = copy(samples)
     summary = Benchmark.summarize(samples)
     @test samples == original
-    @test nrow(summary) == 4
+    @test DataFrames.nrow(summary) == 4
     bulk = only(
         eachrow(
             summary[(summary.size .== 3) .& summary.bulk .& (summary.batch_size .== 7), :],

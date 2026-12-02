@@ -28,9 +28,11 @@ julia --project=benchmarks/paper -e 'using Pkg; Pkg.instantiate()'
 
 Use the normal compiled [HiGHS](../../julia/README.md#building) or
 [NexOR](../../julia/README.md#nexor-client) backend, built with
-`--trim=unsafe-warn`. For a local comparison, use the benchmark Julia environment
-for that build too, so the Julia runners and compiled library use matching
-dependencies. A HiGHS platform wheel built from this checkout also works.
+`--trim=unsafe-warn`. The benchmark project develops the backend packages in
+`julia/backends/highs` and `julia/backends/nexor`, sharing JuMPy's JuMP and
+GenOpt branches. For a local comparison, resolve the benchmark and backend
+projects to matching dependency versions. A HiGHS platform wheel built from
+this checkout also works.
 
 ```sh
 python benchmarks/paper/run.py --backend highs \

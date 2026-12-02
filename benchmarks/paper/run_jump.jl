@@ -2,13 +2,10 @@ using JuMP
 import GenOpt
 import HiGHS
 import NexOR
+import JuMPyNexOR
 import MathOptInterface as MOI
 import JSON
 include("models.jl")
-# Use the same variable-index handling as the ordinary NexOR backend.
-if !isdefined(Main, :JuMPyNexOR)
-    Base.include(Main, joinpath(@__DIR__, "../../julia/src/JuMPyNexOR.jl"))
-end
 include("grouped_models.jl")
 
 function parse_args(args)

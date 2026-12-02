@@ -3,9 +3,9 @@ module MOIHiGHSBenchmark
 
 import HiGHS
 import MathOptInterface as MOI
-using DataFrames: DataFrame, combine, groupby, nrow, select
-using PrettyTables: pretty_table
-using Statistics: median
+import DataFrames
+import PrettyTables
+import Statistics
 
 const F = MOI.ScalarAffineFunction{Float64}
 const Term = MOI.ScalarAffineTerm{Float64}
@@ -152,16 +152,16 @@ function bulk_methods()
     )
 end
 
-function summarize(samples::DataFrame)
+function summarize(samples::DataFrames.DataFrame)
     timings = names(samples, r"^seconds$|_seconds$")
-    return combine(
-        groupby(
+    return DataFrames.combine(
+        DataFrames.groupby(
             samples,
             [:size, :bulk, :batch_size, :variables, :constraints];
             sort = false,
         ),
-        nrow => :runs,
-        timings .=> median .=> timings,
+        DataFrames.nrow => :runs,
+        timings .=> Statistics.median .=> timings,
         :seconds => minimum => :min_seconds,
         :seconds => maximum => :max_seconds,
     )
@@ -169,7 +169,7 @@ end
 
 milliseconds(values) = round.(1000 .* values; digits = 1)
 
-function print_summary(io, summary::DataFrame)
+function print_summary(io, summary::DataFrames.DataFrame)
     timings = [
         :seconds,
         :min_seconds,
@@ -190,14 +190,19 @@ function print_summary(io, summary::DataFrame)
         "Rows (ms)",
         "Run (ms)",
     ]
-    table = select(
+    table = DataFrames.select(
         summary,
         :size => :Size,
         :bulk => :Bulk,
         :runs => :Runs,
         timings .=> milliseconds .=> labels,
     )
-    pretty_table(io, table; backend = :markdown, show_first_column_label_only = true)
+    PrettyTables.pretty_table(
+        io,
+        table;
+        backend = :markdown,
+        show_first_column_label_only = true,
+    )
     return
 end
 
@@ -217,7 +222,7 @@ function main(
         "; bulk methods: ",
         bulk_methods(),
     )
-    samples = DataFrame()
+    samples = DataFrames.DataFrame()
     for bulk in modes
         warm, _ = construct(first(sizes); bulk, batch_size)
         finalize(warm)

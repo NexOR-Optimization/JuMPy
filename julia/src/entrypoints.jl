@@ -293,7 +293,7 @@ Base.@ccallable function jumpy_add_variable_constraints(
         handle = _get(model)
         array = _unbox(variables)::Vector{NativeVariable}
         set = _get_set(set_id)
-        _dispatch_native(set, NativeSet) do native_set
+        _dispatch_native(set, NativeScalarSet) do native_set
             JuMPyModel.add_variable_constraints(handle.model, array, native_set)
         end
         Cint(0)

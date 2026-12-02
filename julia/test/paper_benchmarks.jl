@@ -1,10 +1,66 @@
 module PaperBenchmarkTests
 using Test
 import JuMP
+import JuMPyHiGHS
+import JuMPyNexOR
 import NexOR
 import HiGHS
 import MathOptInterface as MOI
 include("../../benchmarks/paper/run_jump.jl")
+
+function add_variable_constraints(J, model, variables, set)
+    id = J._store_set(set)
+    try
+        return J.jumpy_add_variable_constraints(model, variables, id)
+    finally
+        J.jumpy_free_set(id)
+    end
+end
+
+@testset "batched variable bounds use the current backends" begin
+    for J in (JuMPyHiGHS, JuMPyNexOR)
+        model, other = J.jumpy_new_model(), J.jumpy_new_model()
+        try
+            variables = J.jumpy_variables(model, Clonglong(3))
+            backend = JuMP.backend(J._get(model).model)
+            for set in (MOI.GreaterThan(1.0), MOI.LessThan(4.0), MOI.Integer())
+                @test add_variable_constraints(J, model, variables, set) == 0
+                @test MOI.get(
+                    backend,
+                    MOI.NumberOfConstraints{MOI.VariableIndex,typeof(set)}(),
+                ) == 3
+            end
+            binaries = J.jumpy_variables(model, Clonglong(2))
+            @test add_variable_constraints(J, model, binaries, MOI.ZeroOne()) == 0
+            @test MOI.get(
+                backend,
+                MOI.NumberOfConstraints{MOI.VariableIndex,MOI.ZeroOne}(),
+            ) == 2
+            empty = J.jumpy_variables(model, Clonglong(0))
+            @test add_variable_constraints(J, model, empty, MOI.GreaterThan(0.0)) == 0
+            @test J.jumpy_num_variables(model) == 5
+            foreign = J.jumpy_variables(other, Clonglong(1))
+            redirect_stderr(devnull) do
+                @test add_variable_constraints(J, model, foreign, MOI.GreaterThan(0.0)) ==
+                      -1
+                @test add_variable_constraints(
+                    J,
+                    C_NULL,
+                    variables,
+                    MOI.GreaterThan(0.0),
+                ) == -1
+                @test add_variable_constraints(J, model, C_NULL, MOI.GreaterThan(0.0)) == -1
+            end
+            @test MOI.get(
+                backend,
+                MOI.NumberOfConstraints{MOI.VariableIndex,MOI.GreaterThan{Float64}}(),
+            ) == 3
+        finally
+            J.jumpy_free_model(other)
+            J.jumpy_free_model(model)
+        end
+    end
+end
 
 @testset "paper benchmark runner stays local with NexOR" begin
     @test parse_args(["--backend", "nexor", "--sizes", "3,5"]) ==

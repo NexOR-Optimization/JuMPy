@@ -8,7 +8,7 @@ from pathlib import Path
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from jumpy import backend, bridge_juliacall
 from jumpy.model import Model
@@ -36,6 +36,9 @@ class MofTests(unittest.TestCase):
             count = 2
             status = 0
 
+            def __init__(self):
+                self.jumpy_write_mof = Mock(side_effect=self.write_mof)
+
             def jumpy_new_model(self):
                 return 123
 
@@ -46,7 +49,7 @@ class MofTests(unittest.TestCase):
                 assert model == 123
                 return self.count
 
-            def jumpy_write_mof(self, model, path):
+            def write_mof(self, model, path):
                 assert model == 123
                 self.path = path
                 return self.status
@@ -56,6 +59,8 @@ class MofTests(unittest.TestCase):
         self.assertEqual(ops.num_variables(), 2)
         ops.write_mof("modèle.mof.json")
         self.assertEqual(lib.path, "modèle.mof.json".encode())
+        with self.assertRaisesRegex(ValueError, "null byte"):
+            ops.write_mof("invalid\0.mof.json")
         lib.count = -1
         with self.assertRaisesRegex(RuntimeError, "variable count"):
             ops.num_variables()
