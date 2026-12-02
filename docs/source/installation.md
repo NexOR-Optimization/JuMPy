@@ -41,6 +41,8 @@ solver supports. They are built from a short Julia recipe; see
 
 ## JuliaCall interface
 
+Install the JuliaCall extra with Python 3.11 or newer.
+
 ```console
 pip install 'jumpy-opt[juliacall]'
 ```
@@ -82,7 +84,8 @@ no longer exports `jumpy.Model`.
 
 ## Development documentation
 
-The executable tutorials require a locally built JuMPy library. Follow the
+The executable tutorials require Python 3.11.5 or newer and a locally built
+JuMPy library. Follow the
 [compiled backend build instructions](https://github.com/NexOR-Optimization/JuMPy/blob/main/julia/README.md),
 then build the documentation with:
 

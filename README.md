@@ -55,7 +55,7 @@ backend is a separate distribution that requires it:
 | `pip install jumpy-opt` | none: the modeling API only |
 | `pip install jumpy-opt-highs` | `import jumpy.highs`: compiled HiGHS |
 | `pip install jumpy-opt-nexor` | `import jumpy.nexor`: compiled NexOR client |
-| `pip install 'jumpy-opt[juliacall]'` | `import jumpy.juliacall`: any solver of a Julia installation |
+| `pip install 'jumpy-opt[juliacall]'` | `import jumpy.juliacall`: any solver of a Julia installation, with Python 3.11 or newer |
 
 Each compiled backend embeds its own Julia runtime, so a process imports only
 one of them. They need neither a Julia installation nor `juliacall`: their wheels for
