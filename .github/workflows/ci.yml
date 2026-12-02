@@ -48,11 +48,15 @@ jobs:
           from juliacall import Main as jl
           jl.seval("""
               using Pkg
-              Pkg.add("HiGHS")
-              Pkg.add(PackageSpec(
-                  url="https://github.com/blegat/GenOpt.jl.git",
-                  rev="bl/juliac-safe",
-              ))
+              Pkg.add([
+                  PackageSpec(name="HiGHS"),
+                  PackageSpec(name="JuMP"),
+                  PackageSpec(name="MathOptInterface", version=v"1.54.0"),
+                  PackageSpec(
+                      url="https://github.com/blegat/GenOpt.jl.git",
+                      rev="bl/juliac-safe",
+                  ),
+              ])
           """)
           PYTHON
 

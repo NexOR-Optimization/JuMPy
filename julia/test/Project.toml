@@ -18,4 +18,4 @@ JuMPy = {path = ".."}
 JuMPyHiGHS = {path = "../backends/highs"}
 JuMPyNexOR = {path = "../backends/nexor"}
 
-NexOR = {url = "https://github.com/NexOR-Optimization/NexOR.jl", rev = "b4a5de89ba40a87d3fee1129a332fac209ff4247"}
+NexOR = {url = "https://github.com/NexOR-Optimization/NexOR.jl", rev = "d4bfd45efe90bb3f6f5dcc7e8a8d4052a83c4975"}
