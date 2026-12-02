@@ -282,30 +282,6 @@ for M in
     end
 end
 
-for T in (
-    Float64,
-    Bool,
-    Int,
-    MOI.VariableIndex,
-    MOI.ScalarAffineFunction{Float64},
-    MOI.ScalarQuadraticFunction{Float64},
-    MOI.ScalarNonlinearFunction,
-)
-    for f in (
-        MOI.FileFormats.MOF._convert_nonlinear_argument_to_mof,
-        MOI.FileFormats.MOF._convert_nonlinear_to_mof,
-    )
-        Base.Experimental.entrypoint(f, (T, Vector{Any}, Dict{MOI.VariableIndex,String}))
-    end
-end
-for T in (
-    String,
-    NamedTuple{(:type, :index),Tuple{String,Int}},
-    NamedTuple{(:type, :args),Tuple{String,Vector{Any}}},
-)
-    Base.Experimental.entrypoint(push!, (Vector{Any}, T))
-end
-
 # Responses use JSON's untyped object and array containers.
 let
     sample = NexOR.JSON.parse("{\"a\":1,\"b\":2}")

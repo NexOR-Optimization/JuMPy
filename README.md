@@ -137,6 +137,50 @@ backend, as `JuMP.set_attribute`.
 Build instructions are in [julia/README.md](julia/README.md#nexor-client).
 Use a separate Python process for each compiled backend or JuliaCall runtime.
 
+### Solve a NexOR model locally
+
+Use the compiled NexOR backend to write a MathOptFormat file and load the
+solution JSON into the original Python model. The solver runs in a separate
+Julia process with HiGHS, MathOptInterface and NexOR installed.
+
+Save this solver script as `solve_mof.jl`.
+
+```julia
+import HiGHS
+import MathOptInterface as MOI
+import NexOR
+
+mof = MOI.FileFormats.MOF.Model()
+MOI.read_from_file(mof, ARGS[1])
+solver = MOI.instantiate(HiGHS.Optimizer; with_bridge_type = Float64)
+indices = MOI.copy_to(solver, mof)
+MOI.optimize!(solver)
+NexOR.write_solution(ARGS[2], solver, mof, indices)
+```
+
+```python
+import subprocess
+
+import jumpy.nexor as jp
+
+model = jp.Model()
+x = model.variable(lower=2)
+y = model.variable(lower=3)
+model.objective = jp.minimize(x + y)
+model.write_mof("problem.mof.json")
+subprocess.run(
+    ["julia", "solve_mof.jl", "problem.mof.json", "solution.json"],
+    check=True,
+)
+model.load_solution("solution.json")
+print(model.objective_value())  # 5.0
+print(model.value(x), model.value(y))  # 2.0 3.0
+```
+
+Keep the Python model unchanged between writing the problem and loading the
+solution. The JSON file stores statuses, available objective values and the
+first result's variable primals in the order of the exported file.
+
 ## Quick start
 
 ```python

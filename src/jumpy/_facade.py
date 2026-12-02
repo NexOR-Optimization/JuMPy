@@ -10,12 +10,12 @@ from jumpy._registry import Namespace, registry
 from jumpy.model import Model as _Model
 
 
-def install(namespace, name):
+def install(namespace, name, *, model_base=_Model):
     """Define ``Model``, ``MOI`` and the other set modules, such as
     ``MathOptVRP``, in the namespace of the module jumpy.<name>."""
     MOI = Namespace(name, "MathOptInterface")
 
-    class Model(_Model):
+    class Model(model_base):
         def __init__(self):
             super().__init__(backend.JuliacOps(backend._load_lib(name), MOI))
 

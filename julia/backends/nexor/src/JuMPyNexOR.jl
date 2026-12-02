@@ -16,6 +16,23 @@ JuMPy.@entrypoints(
     ),
 )
 
+Base.@ccallable function jumpy_write_mof(model::Ptr{Cvoid}, filename::Cstring)::Cint
+    @_catch Cint(-1) begin
+        client = JuMP.backend(_get(model).model)
+        MOI.write_to_file(client.model.inner_model, unsafe_string(filename))
+        Cint(0)
+    end
+end
+
+Base.@ccallable function jumpy_load_solution(model::Ptr{Cvoid}, filename::Cstring)::Cint
+    @_catch Cint(-1) begin
+        jump = _get(model).model
+        NexOR.load_solution!(JuMP.backend(jump), unsafe_string(filename))
+        jump.is_model_dirty = false
+        Cint(0)
+    end
+end
+
 # MockOptimizer scrambles MOI indices. Keep the actual variable references
 # when GenOpt builds a generator instead of assuming consecutive indices.
 struct IndexedVariables <: AbstractVector{NativeVariable}

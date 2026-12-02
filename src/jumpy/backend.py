@@ -382,6 +382,20 @@ class JuliacOps:
             raise RuntimeError("Failed to optimize model")
         return status
 
+    def _model_file(self, symbol, filename, action):
+        import os
+
+        entrypoint = getattr(self._lib, symbol, None)
+        if entrypoint is None:
+            raise RuntimeError(f"The compiled backend does not support {action}")
+        path = os.fsencode(filename)
+        if b"\0" in path:
+            raise ValueError("The filename contains a null byte")
+        entrypoint.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+        entrypoint.restype = ctypes.c_int
+        if entrypoint(self._m, path) != 0:
+            raise RuntimeError(f"Failed to {action} {os.fsdecode(path)!r}")
+
     def termination_status(self):
         status = self._lib.jumpy_termination_status(self._m)
         if status < 0:
