@@ -48,6 +48,30 @@ function load_solution(m)
     end
 end
 
+function trace_mixed_mof()
+    client = JuMPy.Client
+    m = J.jumpy_new_model()
+    try
+        x = client.variable(J, m, J.jumpy_variables(m, Clonglong(1)), 1)
+        one = client.constant(J, m, 1)
+        affine = client.apply(J, m, "+", x, one)
+        square = client.apply(J, m, "*", x, x)
+        nested_affine = client.apply(J, m, "sin", affine)
+        nested_quadratic = client.apply(J, m, "sin", square)
+        for expression in (square, nested_affine, nested_quadratic)
+            for name in ("LessThan", "GreaterThan", "EqualTo")
+                set = "MathOptInterface." * name
+                @assert client.add_constraint(J, m, expression, set, 0.0) != C_NULL
+            end
+        end
+        @assert client.set_objective(J, m, 0, nested_quadratic)
+        @assert load_solution(m) == 1
+    finally
+        J.jumpy_free_model(m)
+    end
+    return
+end
+
 JuMPy.Client.workload(
     J;
     attributes = (
@@ -61,3 +85,4 @@ JuMPy.Client.workload(
         return load_solution(m)
     end,
 )
+trace_mixed_mof()

@@ -229,10 +229,9 @@ This integration requires the patched development branches of JuMP and GenOpt.
 JuMP provides concrete model/reference types through `concrete_direct_model`;
 GenOpt provides direct generator expansion and concrete-reference-compatible
 symbolic indexing. The `[sources]` of [`Project.toml`](Project.toml) select
-JuMP's `bl/juliac` and GenOpt's `bl/juliac-safe` branches, and recipes inherit
-them through their dependency on JuMPy. GenOpt's development branch uses
-MathOptInterface 1.54's MathOptFormat helpers. JuliaCall also needs that
-compatible release and can use released JuMP.
+JuMP's `bl/juliac` and GenOpt's `bl/juliac-safe-public` branches, and recipes
+inherit them through their dependency on JuMPy. GenOpt uses the public
+MathOptFormat API with MathOptInterface 1.56. JuliaCall can use released JuMP.
 
 From the repository root, build a recipe with
 
@@ -314,8 +313,8 @@ julia --project="$JUMPY_PYTHONCALL_PROJECT" -e '
     using Pkg
     Pkg.add([
         PackageSpec(name="JuMP"),
-        PackageSpec(name="MathOptInterface", version=v"1.54.0"),
-        PackageSpec(url="https://github.com/blegat/GenOpt.jl.git", rev="bl/juliac-safe"),
+        PackageSpec(name="MathOptInterface"),
+        PackageSpec(url="https://github.com/blegat/GenOpt.jl.git", rev="bl/juliac-safe-public"),
     ])
 '
 export PYTHON_JULIACALL_PROJECT="$JUMPY_PYTHONCALL_PROJECT"

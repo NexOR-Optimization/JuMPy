@@ -20,6 +20,24 @@ pytestmark = pytest.mark.skipif(
 )
 
 
+def test_compiled_nexor_exports_mixed_functions(tmp_path):
+    m = Model()
+    try:
+        x = m.variable(lower=0)
+        m.constraint(x * x <= 10)
+        m.constraint(sin(x + 1) >= 0)
+        m.constraint(sin(x * x) <= 1)
+        m.objective = minimize(sin(x * x))
+        problem_file = tmp_path / "problem.mof.json"
+        m.write_mof(problem_file)
+        problem = json.loads(problem_file.read_text())
+        assert problem["has_scalar_nonlinear"]
+        assert len(problem["constraints"]) == 4
+        assert problem["objective"]["function"]["type"] == "ScalarNonlinearFunction"
+    finally:
+        m.close()
+
+
 def test_compiled_nexor_local_solution(tmp_path, monkeypatch):
     monkeypatch.delenv("NEXOR_API_KEY", raising=False)
     m = Model()

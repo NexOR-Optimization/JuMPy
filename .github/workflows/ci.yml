@@ -51,10 +51,10 @@ jobs:
               Pkg.add([
                   PackageSpec(name="HiGHS"),
                   PackageSpec(name="JuMP"),
-                  PackageSpec(name="MathOptInterface", version=v"1.54.0"),
+                  PackageSpec(name="MathOptInterface"),
                   PackageSpec(
                       url="https://github.com/blegat/GenOpt.jl.git",
-                      rev="bl/juliac-safe",
+                      rev="bl/juliac-safe-public",
                   ),
               ])
           """)
