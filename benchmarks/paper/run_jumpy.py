@@ -6,11 +6,19 @@ import json
 import os
 from pathlib import Path
 import platform
-import resource
 import sys
 import time
 
 from models import BUILDERS
+
+
+def peak_rss_bytes():
+    try:
+        import resource
+    except ImportError:
+        return None
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return peak if sys.platform == "darwin" else peak * 1024
 
 
 def configure(model, backend, problem):
@@ -81,11 +89,10 @@ def main():
                 objective = model.objective_value() if args.model == "latency" and args.backend == "highs" else None
                 if objective is not None and abs(objective - 205.0) > 1e-7:
                     raise AssertionError(f"Unexpected latency LP objective: {objective}")
-                peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
                 print(json.dumps(dict(event="sample", frontend="jumpy", backend=args.backend,
                                       model=args.model, size=size, sample=sample, seconds=seconds,
                                       export_seconds=export_seconds, variables=model.num_variables(),
-                                      peak_rss_bytes=peak if sys.platform == "darwin" else peak*1024,
+                                      peak_rss_bytes=peak_rss_bytes(),
                                       python=platform.python_version(), objective=objective)), flush=True)
             finally:
                 model.close()

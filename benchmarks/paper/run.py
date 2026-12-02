@@ -27,11 +27,12 @@ def summarize(records, directory, metric="seconds", filename="summary.csv"):
     summary = []
     for (model, size, frontend), rows in sorted(groups.items()):
         values = [row[metric] for row in rows]
+        peaks = [row["peak_rss_bytes"] for row in rows if row["peak_rss_bytes"] is not None]
         summary.append(dict(model=model, size=size, frontend=frontend,
                             backend=rows[0]["backend"], variables=rows[0]["variables"],
                             samples=len(rows), median_seconds=statistics.median(values),
                             min_seconds=min(values), max_seconds=max(values),
-                            peak_rss_bytes=max(row["peak_rss_bytes"] for row in rows)))
+                            peak_rss_bytes=max(peaks, default=None)))
     if summary:
         with (directory / filename).open("w", newline="") as stream:
             writer = csv.DictWriter(stream, fieldnames=list(summary[0]), lineterminator="\n")

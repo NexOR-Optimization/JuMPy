@@ -5,13 +5,14 @@ import csv
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "benchmarks" / "paper"))
 from models import facility, lqcp
 from report import FRONTENDS, load_results, markdown, mermaid, write_report
 from run import summarize
-from run_jumpy import construct
+from run_jumpy import construct, peak_rss_bytes
 from types import SimpleNamespace
 from jumpy.model import Model
 from mock_ops import MockOps
@@ -82,6 +83,27 @@ class PaperBenchmarkTests(unittest.TestCase):
             export = summarize(records, Path(directory), "export_seconds", "mof-summary.csv")
             self.assertEqual(build[0]["median_seconds"], 2)
             self.assertEqual(export[0]["median_seconds"], 4)
+
+    def test_peak_rss_units(self):
+        resource = SimpleNamespace(RUSAGE_SELF=0, getrusage=lambda _: SimpleNamespace(ru_maxrss=4))
+        with patch.dict(sys.modules, resource=resource):
+            for platform, expected in (("darwin", 4), ("linux", 4096)):
+                with self.subTest(platform=platform), patch.object(sys, "platform", platform):
+                    self.assertEqual(peak_rss_bytes(), expected)
+
+    def test_missing_resource_keeps_benchmark_timings(self):
+        with patch.dict(sys.modules, resource=None):
+            self.assertIsNone(peak_rss_bytes())
+        records = [dict(event="sample", model="lqcp", size=3, frontend="jumpy",
+                        backend="nexor", variables=19, seconds=seconds, peak_rss_bytes=None)
+                   for seconds in (1, 2, 3)]
+        with tempfile.TemporaryDirectory() as directory:
+            summary = summarize(records, Path(directory))
+            self.assertEqual(summary[0]["median_seconds"], 2)
+            self.assertIsNone(summary[0]["peak_rss_bytes"])
+            self.assertIn("2,000.0 ms", markdown(load_results(Path(directory) / "summary.csv")))
+            records[0]["peak_rss_bytes"] = 4096
+            self.assertEqual(summarize(records, Path(directory))[0]["peak_rss_bytes"], 4096)
 
     def test_bounds_are_one_backend_call_per_set(self):
         class BulkOps(MockOps):

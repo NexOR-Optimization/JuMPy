@@ -8,6 +8,10 @@ include("../../benchmarks/paper/direct_highs.jl")
 include("../../benchmarks/paper/models.jl")
 const Direct = DirectHiGHSBenchmark
 
+# Earlier tests can initialize the global scheduler with a different thread count.
+# These benchmarks request one thread.
+HiGHS.Highs_resetGlobalScheduler(1)
+
 @testset "hardcoded LQCP arrays match the JuMP MOF fixture" begin
     fixture = JSON.parsefile(joinpath(@__DIR__, "../../tests/fixtures/lqcp3.mof.json"))
     data = Direct.lqcp_data(3)
