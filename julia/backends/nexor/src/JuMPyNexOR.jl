@@ -1,6 +1,7 @@
 module JuMPyNexOR
 
 import JuMPy
+import MathOptVRP
 import NexOR
 
 # The remote solver is the optimizer's "solver" attribute, set by the user.
@@ -13,6 +14,13 @@ JuMPy.@entrypoints(
         MOI.Integer,
         MOI.LessThan{Float64},
         MOI.ZeroOne,
+        MathOptVRP.Capacity{Float64},
+        MathOptVRP.IsEmpty,
+        MathOptVRP.Partition,
+        MathOptVRP.RouteCompatibility,
+        MathOptVRP.RouteExtremities,
+        MathOptVRP.RouteOrder,
+        MathOptVRP.SumGetIndex{Float64},
     ),
 )
 

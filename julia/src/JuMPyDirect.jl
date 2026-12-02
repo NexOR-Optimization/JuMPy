@@ -64,16 +64,21 @@ function _add_constraint(model, constraint::JuMP.VectorConstraint)
     return index
 end
 
+# A backend storing generators, such as NexOR which sends them to its server,
+# receives the generator. Otherwise, it is expanded into scalar constraints.
 function _add_constraint(model, constraint::GenOpt.IteratedConstraint)
-    T = JuMP.value_type(typeof(model))
-    S = MOI.Utilities.scalar_set_type(typeof(JuMP.moi_set(constraint)), T)
-    indices = GenOpt.add_constraints(
-        JuMP.backend(model),
-        JuMP.moi_function(model, constraint),
-        S(zero(T)),
-    )
+    backend = JuMP.backend(model)
+    func = JuMP.moi_function(model, constraint)
+    set = JuMP.moi_set(constraint)
+    result = if MOI.supports_constraint(backend, typeof(func), typeof(set))
+        MOI.add_constraint(backend, func, set)
+    else
+        T = JuMP.value_type(typeof(model))
+        S = MOI.Utilities.scalar_set_type(typeof(set), T)
+        GenOpt.add_constraints(backend, func, S(zero(T)))
+    end
     model.is_model_dirty = true
-    return indices
+    return result
 end
 
 function set_objective_sense(model, sense)

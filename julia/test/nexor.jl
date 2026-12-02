@@ -5,6 +5,7 @@ module NexORTests
 using Test
 import JSON
 import MathOptInterface as MOI
+import MathOptVRP
 import NexOR
 import JuMPyNexOR
 const Backend = JuMPyNexOR
@@ -133,7 +134,7 @@ end
         @test envelope["options"]["solver_options"]["highs-mof"]["silent"]
         problem = envelope["problem"]
         @test length(problem["variables"]) == 3
-        @test length(problem["constraints"]) == 5
+        @test length(problem["constraints"]) == 3
         restored = MOI.FileFormats.MOF.Model()
         read!(IOBuffer(JSON.json(problem)), restored)
         @test MOI.get(restored, MOI.NumberOfVariables()) == 3
@@ -141,26 +142,27 @@ end
               1
         @test MOI.get(restored, MOI.NumberOfConstraints{MOI.VariableIndex,MOI.Integer}()) ==
               1
-        @test MOI.get(
-            restored,
-            MOI.NumberOfConstraints{
-                MOI.ScalarAffineFunction{Float64},
-                MOI.GreaterThan{Float64},
-            }(),
-        ) == 3
+        # The group is sent as one generator, which the server expands.
+        G = Backend.GenOpt.FunctionGenerator{MOI.ScalarAffineFunction{Float64}}
+        @test MOI.get(restored, MOI.NumberOfConstraints{G,MOI.Nonnegatives}()) == 1
+        expanded =
+            MOI.Bridges.full_bridge_optimizer(MOI.Utilities.Model{Float64}(), Float64)
+        MOI.Bridges.add_bridge(expanded, Backend.GenOpt.FunctionGeneratorBridge{Float64})
+        MOI.copy_to(expanded, restored)
         rows = MOI.get(
-            restored,
+            expanded.model,
             MOI.ListOfConstraintIndices{
                 MOI.ScalarAffineFunction{Float64},
                 MOI.GreaterThan{Float64},
             }(),
         )
+        @test length(rows) == 3
         for (i, row) in enumerate(rows)
-            func = MOI.get(restored, MOI.ConstraintFunction(), row)
+            func = MOI.get(expanded.model, MOI.ConstraintFunction(), row)
             @test only(func.terms).variable == MOI.VariableIndex(i)
             @test only(func.terms).coefficient == 1
             @test func.constant == 0
-            @test MOI.get(restored, MOI.ConstraintSet(), row).lower == i
+            @test MOI.get(expanded.model, MOI.ConstraintSet(), row).lower == i
         end
         requests = String[]
         function request(model, method, path; body = "")
@@ -252,6 +254,21 @@ end
     end
 end
 
+# The number of rows of the generators sent by `m`, once expanded by GenOpt's
+# bridge as on the server.
+function expanded_rows(m)
+    expanded = MOI.Bridges.full_bridge_optimizer(MOI.Utilities.Model{Float64}(), Float64)
+    MOI.Bridges.add_bridge(expanded, Backend.GenOpt.FunctionGeneratorBridge{Float64})
+    MOI.copy_to(expanded, optimizer(m).model.inner_model)
+    return MOI.get(
+        expanded.model,
+        MOI.NumberOfConstraints{
+            MOI.ScalarAffineFunction{Float64},
+            MOI.GreaterThan{Float64},
+        }(),
+    )
+end
+
 @testset "Cartesian products and empty native groups" begin
     m = Backend.jumpy_new_model()
     try
@@ -275,13 +292,7 @@ end
         )
         template = apply(m, "getindex", block, offset)
         @test add_constraint(m, template, MOI.GreaterThan(0.0)) != C_NULL
-        @test MOI.get(
-            optimizer(m),
-            MOI.NumberOfConstraints{
-                MOI.ScalarAffineFunction{Float64},
-                MOI.GreaterThan{Float64},
-            }(),
-        ) == 4
+        @test expanded_rows(m) == 4
         empty_values = Clonglong[]
         empty_i = GC.@preserve empty_values Backend.jumpy_integer_iterator(
             m,
@@ -293,13 +304,71 @@ end
             apply(m, "getindex", block, empty_i),
             MOI.GreaterThan(0.0),
         ) != C_NULL
-        @test MOI.get(
-            optimizer(m),
-            MOI.NumberOfConstraints{
-                MOI.ScalarAffineFunction{Float64},
-                MOI.GreaterThan{Float64},
-            }(),
-        ) == 4
+        @test expanded_rows(m) == 4
+    finally
+        @test Backend.jumpy_free_model(m) == 0
+    end
+end
+
+@testset "NexOR routing sets of MathOptVRP" begin
+    m = Backend.jumpy_new_model()
+    try
+        n, k = 3, 2
+        id = Backend._store_set(MathOptVRP.Partition(n, k))
+        dims = Clonglong[n, k]
+        nodes = GC.@preserve dims Backend.jumpy_constrained_variables(
+            m,
+            pointer(dims),
+            Clonglong(2),
+            id,
+        )
+        Backend.jumpy_free_set(id)
+        @test nodes != C_NULL
+        empty = Backend.jumpy_variables(m, Clonglong(k))
+        load = Backend.jumpy_variables(m, Clonglong(k))
+        weights = [1.0, 2.0, 1.0]
+        for j = 1:k
+            first, last = Clonglong[1, j], Clonglong[n, typemin(Clonglong)]
+            route = GC.@preserve first last Backend.jumpy_getindex(
+                m,
+                nodes,
+                pointer(first),
+                pointer(last),
+                Clonglong(2),
+            )
+            sets = (
+                MathOptVRP.Capacity(weights, 3.0),
+                MathOptVRP.RouteCompatibility([true, true, j == 1]),
+                MathOptVRP.RouteOrder([true, false, false], [false, true, false]),
+                MathOptVRP.RouteExtremities([false, false, true]),
+            )
+            for set in sets
+                @test add_constraint(m, route, set) != C_NULL
+            end
+            for (block, set) in
+                ((empty, MathOptVRP.IsEmpty(n)), (load, MathOptVRP.SumGetIndex(weights)))
+                argv = Ptr{Cvoid}[variable(m, block, j), route]
+                func = GC.@preserve argv Backend.jumpy_vcat(m, pointer(argv), Clonglong(2))
+                @test add_constraint(m, func, set) != C_NULL
+            end
+        end
+        problem = NexOR._problem(optimizer(m))
+        restored = MOI.FileFormats.MOF.Model()
+        read!(IOBuffer(JSON.json(problem)), restored)
+        @test MOI.get(restored, MOI.NumberOfVariables()) == n * k + 2k
+        # `vcat` builds affine functions.
+        F = MOI.VectorAffineFunction{Float64}
+        for (G, S, count) in (
+            (MOI.VectorOfVariables, MathOptVRP.Partition, 1),
+            (MOI.VectorOfVariables, MathOptVRP.Capacity{Float64}, k),
+            (MOI.VectorOfVariables, MathOptVRP.RouteCompatibility, k),
+            (MOI.VectorOfVariables, MathOptVRP.RouteOrder, k),
+            (MOI.VectorOfVariables, MathOptVRP.RouteExtremities, k),
+            (F, MathOptVRP.IsEmpty, k),
+            (F, MathOptVRP.SumGetIndex{Float64}, k),
+        )
+            @test MOI.get(restored, MOI.NumberOfConstraints{G,S}()) == count
+        end
     finally
         @test Backend.jumpy_free_model(m) == 0
     end
