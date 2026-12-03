@@ -236,6 +236,21 @@ function workload(J::Module; attributes = (), optimize = J.jumpy_optimize)
     @assert J.jumpy_set_time_limit_sec(m, NaN) == 0
     variables = J.jumpy_variables(m, Clonglong(3))
     x = variable(J, m, variables, 1)
+    # Python submits each variable block's bounds and integrality in one call.
+    for (name, args) in (
+        ("MathOptInterface.GreaterThan", (0.0,)),
+        ("MathOptInterface.LessThan", (5.0,)),
+        ("MathOptInterface.ZeroOne", ()),
+        ("MathOptInterface.Integer", ()),
+    )
+        block = J.jumpy_variables(m, Clonglong(2))
+        set = new_set(J, name, args...)
+        try
+            @assert J.jumpy_add_variable_constraints(m, block, set) == 0
+        finally
+            J.jumpy_free_set(set)
+        end
+    end
     # Every scalar set, and the variable bounds and integrality of Python.
     for (name, args) in scalar_sets(J)
         add_constraint(J, m, variable(J, m, variables, 3), name, args...)
@@ -312,11 +327,25 @@ function workload(J::Module; attributes = (), optimize = J.jumpy_optimize)
     k = iterator()
     gap = apply(J, m, "-", apply(J, m, "getindex", block, k), k)
     square = apply(J, m, "^", gap, constant(J, m, 2))
-    set_objective(J, m, 0, apply(J, m, "lazy_sum", square))
+    lazy_square = apply(J, m, "lazy_sum", square)
+    set_objective(J, m, 0, lazy_square)
     optimize(m)
+    # A scaled sum embedded in a larger expression also dispatches through
+    # JuMP's nonlinear tree walker when converting the objective.
+    scaled_square = apply(J, m, "*", constant(J, m, 2), lazy_square)
+    shifted = apply(J, m, "-", x, one)
+    objective =
+        apply(J, m, "+", apply(J, m, "^", shifted, constant(J, m, 2)), scaled_square)
+    @assert set_objective(J, m, 0, objective)
     entry = apply(J, m, "getindex", block, iterator())
     squares = apply(J, m, "*", entry, entry)
     add_constraint(J, m, squares, "MathOptInterface.LessThan", 4.0)
+    @assert J.jumpy_num_variables(m) > 0
+    mktempdir() do directory
+        path = joinpath(directory, "workload.mof.json")
+        status = GC.@preserve path J.jumpy_write_mof(m, Cstring(pointer(path)))
+        @assert status == 0
+    end
     # Errors remain contained within the C entry points.
     J.jumpy_optimize(C_NULL)
     J.jumpy_free_model(m)

@@ -84,6 +84,12 @@ function add_trim_roots(J::Module)
     for F in (scalar_types..., template_types...), S in set_types
         Base.Experimental.entrypoint(D.add_constraint, (J.NativeModel, F, S))
     end
+    for S in set_types
+        Base.Experimental.entrypoint(
+            JuMPyModel.add_variable_constraints,
+            (J.NativeModel, Vector{V}, S),
+        )
+    end
     # Opaque constraint pointers erase their function and set types before
     # querying duals. Retain the finite scalar constraint domain explicitly.
     for F in (MOI.VariableIndex, MOI.ScalarAffineFunction{Float64}), S in set_types

@@ -130,6 +130,8 @@ def _init_lib(path):
     try:
         lib.jumpy_variables.argtypes = [ctypes.c_void_p, ctypes.c_longlong]
         lib.jumpy_variables.restype = ctypes.c_void_p
+        lib.jumpy_add_variable_constraints.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint64]
+        lib.jumpy_add_variable_constraints.restype = ctypes.c_int
         lib.jumpy_value.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
         lib.jumpy_value.restype = ctypes.c_double
         lib.jumpy_apply.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p), ctypes.c_longlong]
@@ -144,6 +146,10 @@ def _init_lib(path):
         lib.jumpy_dual.restype = ctypes.c_double
         lib.jumpy_objective_value.argtypes = [ctypes.c_void_p]
         lib.jumpy_objective_value.restype = ctypes.c_double
+        lib.jumpy_num_variables.argtypes = [ctypes.c_void_p]
+        lib.jumpy_num_variables.restype = ctypes.c_longlong
+        lib.jumpy_write_mof.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+        lib.jumpy_write_mof.restype = ctypes.c_int
         for name in ("jumpy_has_values", "jumpy_has_duals", "jumpy_termination_status"):
             query = getattr(lib, name)
             query.argtypes = [ctypes.c_void_p]
@@ -357,6 +363,12 @@ class JuliacOps:
             )
         )
 
+    def add_variable_constraints(self, variables, set_):
+        if self._lib.jumpy_add_variable_constraints(
+            self._m, variables, self._set_handle(set_)
+        ) != 0:
+            raise RuntimeError("Failed to add variable bounds or integrality")
+
     def _set_handle(self, set_):
         from jumpy._registry import NativeSet
 
@@ -395,6 +407,15 @@ class JuliacOps:
         entrypoint.restype = ctypes.c_int
         if entrypoint(self._m, path) != 0:
             raise RuntimeError(f"Failed to {action} {os.fsdecode(path)!r}")
+
+    def num_variables(self):
+        count = self._lib.jumpy_num_variables(self._m)
+        if count < 0:
+            raise RuntimeError("Failed to query variable count")
+        return count
+
+    def write_mof(self, filename):
+        self._model_file("jumpy_write_mof", filename, "export model to")
 
     def termination_status(self):
         status = self._lib.jumpy_termination_status(self._m)
