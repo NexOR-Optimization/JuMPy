@@ -327,8 +327,16 @@ function workload(J::Module; attributes = (), optimize = J.jumpy_optimize)
     k = iterator()
     gap = apply(J, m, "-", apply(J, m, "getindex", block, k), k)
     square = apply(J, m, "^", gap, constant(J, m, 2))
-    set_objective(J, m, 0, apply(J, m, "lazy_sum", square))
+    lazy_square = apply(J, m, "lazy_sum", square)
+    set_objective(J, m, 0, lazy_square)
     optimize(m)
+    # A scaled sum embedded in a larger expression also dispatches through
+    # JuMP's nonlinear tree walker when converting the objective.
+    scaled_square = apply(J, m, "*", constant(J, m, 2), lazy_square)
+    shifted = apply(J, m, "-", x, one)
+    objective =
+        apply(J, m, "+", apply(J, m, "^", shifted, constant(J, m, 2)), scaled_square)
+    @assert set_objective(J, m, 0, objective)
     entry = apply(J, m, "getindex", block, iterator())
     squares = apply(J, m, "*", entry, entry)
     add_constraint(J, m, squares, "MathOptInterface.LessThan", 4.0)

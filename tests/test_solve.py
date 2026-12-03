@@ -336,6 +336,22 @@ def test_native_quadratic_objective():
         model.close()
 
 
+def test_quadratic_objective_with_nested_lazy_sum():
+    model = _model()
+    try:
+        x = model.variable(lower=0, upper=5)
+        y = model.variables(3, lower=0, upper=5)
+        i = model.iterator(range(3))
+        targets = model.parameter([1.0, 2.0, 3.0])
+        tracking = model.lazy_sum((y[i] - targets[i]) ** 2)
+        model.objective = jp.minimize((x - 2) ** 2 + 2 * tracking)
+        model.optimize()
+        assert model.value(x) == pytest.approx(2, abs=1e-6)
+        assert [model.value(v) for v in y] == pytest.approx([1, 2, 3], abs=1e-6)
+    finally:
+        model.close()
+
+
 def test_native_variable_arrays_keep_independent_local_indices():
     model = _model()
     try:
