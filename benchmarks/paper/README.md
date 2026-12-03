@@ -8,6 +8,9 @@ Compare four ways to build the
 3. **JuMP direct + GenOpt**: templates and lazy sums built in Julia.
 4. **JuMPy**: the same templates built in Python.
 
+See the [current HiGHS timings](results/highs-2026-12-03/table.md) for all four
+frontends on LQCP.
+
 Choose `--backend highs` or `--backend nexor`. HiGHS includes solver ingestion
 with presolve disabled and a zero solve time limit. NexOR measures local model
 construction, including cache materialization for cached JuMP. It never calls

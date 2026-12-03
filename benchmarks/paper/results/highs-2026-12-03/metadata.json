@@ -1,0 +1,51 @@
+{
+  "julia_run_utc": "2026-12-03T07:36:32.450178+00:00",
+  "jumpy_run_utc": "2026-12-03T07:48:41.810560+00:00",
+  "os": "Linux-7.2.15-4-omarchy-x86_64-with-glibc2.44",
+  "cpu": "12th Gen Intel(R) Core(TM) i7-12700K",
+  "logical_cpu": 12,
+  "backend": "highs",
+  "model": "lqcp",
+  "sizes": [
+    100,
+    250,
+    500,
+    1000
+  ],
+  "repeats": 5,
+  "warmup_size": 5,
+  "threads": 1,
+  "solver_names_disabled": true,
+  "source_revision": "b4a3479",
+  "timing_scope": "construction and HiGHS ingestion (zero solve time limit, presolve off)",
+  "julia_version": "1.13.4",
+  "python_version": "3.12.14",
+  "jumpy_revision": "d3ef8a0273b0cda789568b973cc7a37159168833",
+  "dependencies": {
+    "GenOpt": {
+      "version": "0.2.5",
+      "branch": "bl/juliac-safe-public",
+      "revision": "b5e3ecc9cd3b00ee39bd80995d337051ac405034"
+    },
+    "HiGHS.jl": {
+      "version": "1.28.0",
+      "branch": "main",
+      "revision": "7dd987a96f57be72b3995a910bae7d88507648e8"
+    },
+    "HiGHS": "1.16.0",
+    "JuMP": {
+      "version": "1.32.1",
+      "branch": "bl/juliac",
+      "revision": "66b61e5157bade03004558afd1f506b7447984b9"
+    },
+    "MathOptInterface": "1.56.0"
+  },
+  "native_image": {
+    "builder": "julia/build_backend.py",
+    "recipe": "julia/backends/highs",
+    "juliac_version": "0.3.12",
+    "trim": "unsafe-warn",
+    "cpu_target": "generic",
+    "library_sha256": "0b0903b1b66807fd75fcf1926cdda519c1a9fc8793212593b8a97c89cc5015d4"
+  }
+}
